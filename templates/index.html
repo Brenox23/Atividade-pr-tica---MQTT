@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monitoramento de Sensores - MQTT</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; background: #10161f; color: #e8eef5; margin: 0; padding: 24px; }
+    h1 { margin: 0 0 4px; font-size: 24px; }
+    #status { color: #8aa0b8; font-size: 14px; margin-bottom: 20px; }
+    #grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .card { background: #1a2332; border-radius: 10px; padding: 16px; }
+    .card h2 { margin: 0; font-size: 14px; text-transform: uppercase; color: #8aa0b8; letter-spacing: 1px; }
+    .valor { font-size: 38px; font-weight: bold; margin: 6px 0 10px; color: #4fc3f7; }
+    .valor small { font-size: 16px; color: #8aa0b8; margin-left: 4px; }
+  </style>
+</head>
+<body>
+  <h1>Central de Monitoramento</h1>
+  <div id="status">Aguardando dados...</div>
+  <div id="grade"></div>
+
+<script>
+const graficos = {};
+const grade = document.getElementById("grade");
+
+function criarCard(nome) {
+  const div = document.createElement("div");
+  div.className = "card";
+  div.innerHTML = `<h2>${nome.replace("_", " ")}</h2>
+    <div class="valor" id="v-${nome}">--</div>
+    <canvas id="c-${nome}" height="120"></canvas>`;
+  grade.appendChild(div);
+  graficos[nome] = new Chart(document.getElementById("c-" + nome), {
+    type: "line",
+    data: { labels: [], datasets: [{ data: [], borderColor: "#4fc3f7", tension: 0.3, pointRadius: 0 }] },
+    options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { display: false } } }, animation: false }
+  });
+}
+
+async function atualizar() {
+  try {
+    const resp = await fetch("/dados");
+    const { ultimos, historico } = await resp.json();
+    for (const nome in ultimos) {
+      if (!graficos[nome]) criarCard(nome);
+      const u = ultimos[nome];
+      document.getElementById("v-" + nome).innerHTML = `${u.valor}<small>${u.unidade}</small>`;
+      const g = graficos[nome];
+      g.data.labels = historico[nome].map(p => p.t.slice(11));
+      g.data.datasets[0].data = historico[nome].map(p => p.v);
+      g.update();
+      document.getElementById("status").textContent = "Última atualização: " + u.timestamp;
+    }
+  } catch (e) {
+    document.getElementById("status").textContent = "Erro ao buscar dados da central.";
+  }
+}
+
+atualizar();
+setInterval(atualizar, 2000);
+</script>
+</body>
+</html>
